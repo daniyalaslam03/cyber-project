@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1118">
+    <title>HSC | Security Operations</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="rail">
+            <a class="brand-mark" href="#overview" aria-label="HSC home">H<span>+</span></a>
+            <div class="rail-label">SECURITY<br>OPERATIONS</div>
+            <nav class="rail-nav" aria-label="Dashboard sections">
+                <a class="nav-item is-active" href="#overview" aria-current="page"><span class="nav-icon">◫</span><span>Overview</span></a>
+                <a class="nav-item" href="#alerts"><span class="nav-icon">⌁</span><span>Threat feed</span></a>
+                <a class="nav-item" href="#sensors"><span class="nav-icon">⌖</span><span>Sensors</span></a>
+                <a class="nav-item" href="#techniques"><span class="nav-icon">◎</span><span>ATT&amp;CK</span></a>
+            </nav>
+            <div class="rail-bottom"><span class="rail-dot"></span><span>LAB MODE</span></div>
+        </aside>
+
+        <main class="workspace" id="overview">
+            <header class="topbar">
+                <div class="breadcrumbs"><span>HSC</span><b>/</b><strong>Security overview</strong></div>
+                <div class="topbar-right">
+                    <span class="environment-tag"><span class="environment-dot"></span>LOCAL LAB</span>
+                    <span class="clock" id="client-time">--:--:--</span>
+                    <span class="live-pill" id="live-indicator"><i></i><span>CONNECTING</span></span>
+                </div>
+            </header>
+
+            <div class="page-content">
+                <section class="page-heading">
+                    <div>
+                        <p class="eyebrow">HYBRID SECURITY CENTER <span>·</span> MONITORING CONSOLE</p>
+                        <h1>Security overview</h1>
+                        <p class="subheading">A live view of network detections and protected-folder activity.</p>
+                    </div>
+                    <button class="button button-secondary" onclick="exportReport()"><span class="button-icon">↓</span> Export report</button>
+                </section>
+
+                <section class="summary-grid" aria-label="Security summary">
+                    <article class="summary-card risk-card">
+                        <div class="card-topline"><span class="card-label">CURRENT RISK</span><span class="mini-mark">HSC / 01</span></div>
+                        <div class="risk-row"><div><strong id="risk-score">--</strong><span class="risk-out-of"> / 100</span></div><span class="risk-state" id="risk-level">WAITING</span></div>
+                        <div class="risk-track"><div id="risk-bar"></div></div>
+                        <div class="scale-labels"><span>LOW</span><span>GUARDED</span><span>ELEVATED</span><span>HIGH</span></div>
+                        <p class="risk-note">Weighted alerts observed during the last 15 minutes.</p>
+                    </article>
+                    <article class="summary-card metric-card">
+                        <div class="metric-icon cyan">⌁</div><div class="card-label">ALERTS IN FEED</div>
+                        <div class="metric-value" id="alert-total">0</div><p class="metric-foot">Most recent events</p>
+                    </article>
+                    <article class="summary-card metric-card">
+                        <div class="metric-icon violet">◎</div><div class="card-label">TECHNIQUES SEEN</div>
+                        <div class="metric-value" id="technique-total">0</div><p class="metric-foot">Unique ATT&amp;CK mappings</p>
+                    </article>
+                    <article class="summary-card metric-card sensor-metric">
+                        <div class="metric-icon mint">⌖</div><div class="card-label">SENSOR MODE</div>
+                        <div class="metric-value sensor-value">MIXED</div><p class="metric-foot">Network alerts + labeled demos</p>
+                    </article>
+                </section>
+
+                <section class="main-grid">
+                    <article class="panel feed-panel" id="alerts">
+                        <div class="panel-heading">
+                            <div><p class="eyebrow">EVENT STREAM</p><h2>Threat feed</h2></div>
+                            <div class="feed-tools"><span class="feed-count" id="feed-count">0 EVENTS</span><span class="live-indicator-small"><i></i> LIVE</span></div>
+                        </div>
+                        <div class="feed-columns"><span>EVENT</span><span>SOURCE → TARGET</span><span>TIME</span></div>
+                        <div id="alerts-container" class="alerts-list"><div class="empty-state"><span class="empty-icon">⌁</span><strong>No alerts yet</strong><span>Replay a sample or create a labeled demo event.</span></div></div>
+                    </article>
+
+                    <div class="side-column">
+                        <article class="panel sensor-panel" id="sensors">
+                            <div class="panel-heading compact"><div><p class="eyebrow">PROTECTION LAYER</p><h2>Host guardian</h2></div><span class="status-tag"><i></i> WATCHING</span></div>
+                            <div class="sensor-body">
+                                <div class="sensor-symbol">⌂</div>
+                                <div><strong>Protected folder</strong><span class="sensor-path">backups/protected</span></div>
+                            </div>
+                            <p class="sensor-description">File-change heuristics and backup demonstration. Process blocking and credential-read monitoring are not implemented.</p>
+                        </article>
+
+                        <article class="panel technique-panel" id="techniques">
+                            <div class="panel-heading compact"><div><p class="eyebrow">TACTIC REFERENCE</p><h2>ATT&amp;CK techniques</h2></div><span class="panel-index">01</span></div>
+                            <div id="mitre-list" class="technique-list"><div class="empty-techniques">Technique counts appear when alerts arrive.</div></div>
+                        </article>
+
+                        <article class="panel demo-panel">
+                            <div class="panel-heading compact"><div><p class="eyebrow">PRESENTATION TOOLS</p><h2>Run a demo</h2></div><span class="demo-badge">SIMULATED</span></div>
+                            <p class="demo-description">These controls add synthetic alerts to the feed. They do not run malware or generate network traffic.</p>
+                            <div class="demo-buttons">
+                                <button class="demo-button demo-red" onclick="simulateRansomware()"><span>01</span> Ransomware alert <b>↗</b></button>
+                                <button class="demo-button demo-amber" onclick="simulateInfostealer()"><span>02</span> Credential alert <b>↗</b></button>
+                                <button class="demo-button demo-blue" onclick="replayNIDS()"><span>03</span> Network alert sample <b>↗</b></button>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+                <footer class="page-footer"><span>HSC · FIRST SEMESTER CYBERSECURITY PROJECT</span><span>Monitoring console <b>•</b> <span id="footer-status">Connecting to event stream</span></span></footer>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const socket = io();
+        socket.on('connect', () => {
+            document.querySelector('#live-indicator').classList.add('is-connected');
+            document.querySelector('#live-indicator span').textContent = 'CONNECTED';
+            document.querySelector('#footer-status').textContent = 'Event stream connected';
+        });
+        socket.on('disconnect', () => {
+            document.querySelector('#live-indicator').classList.remove('is-connected');
+            document.querySelector('#live-indicator span').textContent = 'OFFLINE';
+            document.querySelector('#footer-status').textContent = 'Reconnecting to event stream';
+        });
+        socket.on('new_alerts', data => { renderAlerts(data.alerts); updateMITRE(data.alerts); });
+        socket.on('risk_update', data => updateRiskGauge(data.score));
+
+        setInterval(() => { document.getElementById('client-time').textContent = new Date().toLocaleTimeString(); }, 1000);
+
+        async function injectDemo(type, severity, details, file) {
+            const response = await fetch('/api/inject_alert', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({type, severity, details, file, src_ip: 'demo-source', dst_ip: 'demo-target', simulated: true})
+            });
+            if (!response.ok) throw new Error('Could not add the demo event.');
+        }
+        async function simulateRansomware() {
+            try { await injectDemo('RANSOMWARE', 'CRITICAL', 'Synthetic ransomware activity for presentation.', 'demo/document.txt (simulated)'); }
+            catch (error) { window.alert(error.message); }
+        }
+        async function simulateInfostealer() {
+            try { await injectDemo('INFOSTEALER', 'CRITICAL', 'Synthetic credential access event for presentation.', 'demo/browser-cookies (simulated)'); }
+            catch (error) { window.alert(error.message); }
+        }
+        async function replayNIDS() {
+            try {
+                await injectDemo('PORT_SCAN', 'MEDIUM', 'Synthetic network alert for presentation.', '');
+                await injectDemo('MITM', 'CRITICAL', 'Synthetic adversary-in-the-middle alert for presentation.', '');
+            } catch (error) { window.alert(error.message); }
+        }
+        async function exportReport() {
+            const button = document.querySelector('.page-heading .button');
+            button.disabled = true; button.textContent = 'Preparing report…';
+            try {
+                const response = await fetch('/api/export_report');
+                if (!response.ok) throw new Error('Report export failed.');
+                const url = URL.createObjectURL(await response.blob());
+                const link = document.createElement('a'); link.href = url; link.download = 'executive_summary.pdf'; link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                button.textContent = 'Report downloaded';
+                setTimeout(() => { button.innerHTML = '<span class="button-icon">↓</span> Export report'; button.disabled = false; }, 1800);
+            } catch (error) { button.textContent = 'Export report'; button.disabled = false; window.alert(error.message); }
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+        }
+        function addAlert(alert) {
+            const container = document.getElementById('alerts-container');
+            const severity = String(alert.severity || 'LOW').toUpperCase();
+            const row = document.createElement('article');
+            row.className = `alert-row severity-${['CRITICAL','HIGH','MEDIUM','LOW'].includes(severity) ? severity.toLowerCase() : 'low'}`;
+            const simulated = alert.simulated || alert.source === 'DEMO_INJECT' || (alert.details || '').toLowerCase().includes('synthetic');
+            const sourceLabel = simulated ? 'SIMULATED' : (alert.source || 'SENSOR').toUpperCase();
+            row.innerHTML = `<div class="alert-type"><span class="severity-mark"></span><div><strong>${escapeHtml(alert.type || 'UNKNOWN')}</strong><small>${escapeHtml(sourceLabel)}</small></div></div>
+                <div class="alert-endpoints"><span>${escapeHtml(alert.src_ip || 'localhost')}</span><i>→</i><span>${escapeHtml(alert.dst_ip || 'localhost')}</span>${alert.file ? `<small>${escapeHtml(alert.file)}</small>` : ''}</div>
+                <div class="alert-time"><span class="severity-label">${escapeHtml(severity)}</span><time>${escapeHtml(alert.timestamp || '')}</time></div>`;
+            if (!simulated && alert.src_ip && !['localhost', '127.0.0.1', '::1'].includes(alert.src_ip)) {
+                const actions = document.createElement('div'); actions.className = 'alert-actions';
+                const blockButton = document.createElement('button'); blockButton.type = 'button';
+                blockButton.className = 'block-button'; blockButton.textContent = 'Request IP block';
+                blockButton.addEventListener('click', () => blockIP(alert.src_ip));
+                actions.append(blockButton); row.append(actions);
+            }
+            container.prepend(row);
+        }
+        function renderAlerts(alerts) {
+            const container = document.getElementById('alerts-container');
+            container.innerHTML = '';
+            if (!alerts || !alerts.length) {
+                container.innerHTML = '<div class="empty-state"><span class="empty-icon">⌁</span><strong>No alerts yet</strong><span>Replay a sample or create a labeled demo event.</span></div>';
+            } else {
+                alerts.slice(0, 30).slice().reverse().forEach(addAlert);
+            }
+            const visibleCount = Math.min(alerts?.length || 0, 30);
+            document.getElementById('alert-total').textContent = visibleCount;
+            document.getElementById('feed-count').textContent = `${visibleCount} EVENTS`;
+        }
+        function updateMITRE(alerts) {
+            const list = document.getElementById('mitre-list');
+            const counts = {};
+            (alerts || []).forEach(alert => {
+                const mapping = alert.mitre || {};
+                const id = mapping.mitre_id || 'T0000';
+                const technique = mapping.technique || 'Unmapped alert type';
+                counts[id] = counts[id] || {count: 0, technique}; counts[id].count++;
+            });
+            const ids = Object.keys(counts);
+            document.getElementById('technique-total').textContent = ids.filter(id => id !== 'T0000').length;
+            list.innerHTML = ids.length ? ids.slice(0, 6).map(id => `<div class="technique-row"><span class="technique-id">${escapeHtml(id)}</span><span class="technique-name">${escapeHtml(counts[id].technique)}</span><b>${counts[id].count}</b></div>`).join('') : '<div class="empty-techniques">Technique counts appear when alerts arrive.</div>';
+        }
+        function updateRiskGauge(score) {
+            const value = Math.max(0, Math.min(100, Number(score) || 0));
+            document.getElementById('risk-score').textContent = value;
+            document.getElementById('risk-bar').style.width = `${value}%`;
+            const label = value <= 30 ? 'LOW' : value <= 60 ? 'GUARDED' : value <= 85 ? 'ELEVATED' : 'HIGH';
+            const level = document.getElementById('risk-level'); level.textContent = label; level.dataset.level = label.toLowerCase();
+            document.getElementById('risk-bar').dataset.level = label.toLowerCase();
+        }
+        async function blockIP(ip) {
+            try {
+                const response = await fetch('/api/block_ip', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ip})});
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Firewall action failed.');
+                window.alert(`Firewall rule added for ${result.ip}`);
+            } catch (error) { window.alert(error.message); }
+        }
+        fetch('/api/alerts').then(response => response.json()).then(data => {
+            updateRiskGauge(data.score); renderAlerts(data.alerts); updateMITRE(data.alerts);
+        }).catch(() => { document.getElementById('footer-status').textContent = 'Unable to load alerts'; });
+    </script>
+</body>
+</html>

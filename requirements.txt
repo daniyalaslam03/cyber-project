@@ -1,0 +1,9 @@
+flask
+flask-socketio
+watchdog
+scikit-learn
+joblib
+reportlab
+python-socketio
+scapy
+psutil
