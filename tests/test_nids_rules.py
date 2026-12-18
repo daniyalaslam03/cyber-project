@@ -227,13 +227,13 @@ class TestSyntheticPacketThresholds:
         nids_engine.reset_engine_state()
         for i in range(n):
             if kind == "port_scan":
-                pkt = IP(src=src, dst="192.168.18.138") / TCP(sport=40000 + i, dport=i + 1, flags="S")
+                pkt = IP(src=src, dst="192.0.2.1") / TCP(sport=40000 + i, dport=i + 1, flags="S")
             elif kind == "syn":
-                pkt = IP(src=src, dst="192.168.18.138") / TCP(sport=50000 + i, dport=80, flags="S")
+                pkt = IP(src=src, dst="192.0.2.1") / TCP(sport=50000 + i, dport=80, flags="S")
             elif kind == "normal":
-                pkt = IP(src="192.168.18.50", dst="192.168.18.138") / TCP(sport=40000 + i, dport=443, flags="PA") / b"GET / HTTP/1.1"
+                pkt = IP(src="192.168.18.50", dst="192.0.2.1") / TCP(sport=40000 + i, dport=443, flags="PA") / b"GET / HTTP/1.1"
             elif kind == "ddos":
-                pkt = IP(src=src, dst="192.168.18.138") / UDP(sport=1000 + i, dport=80) / b"X" * 60
+                pkt = IP(src=src, dst="192.0.2.1") / UDP(sport=1000 + i, dport=80) / b"X" * 60
             else:
                 raise ValueError(kind)
             # recorded packet time with the requested spacing

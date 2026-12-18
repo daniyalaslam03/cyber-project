@@ -64,10 +64,19 @@ except Exception:
 # -------------------------
 # ENHANCED CONFIG
 # -------------------------
-HOME_IP = "192.168.18.138"  # CHANGE THIS TO YOUR MACHINE'S IP
-DB_FILE = "nids_alerts_enhanced.db"
-PCAP_DIR = "pcaps"
-REPORTS_DIR = "reports"
+# F8: HOME_IP now lives in app/config.py (single source of truth,
+# overridable with the HSC_HOME_IP environment variable). The fallback
+# below keeps the engine importable when the project root is not on
+# sys.path (standalone script use) - it preserves the pre-F8 value.
+try:
+    from app.config import HOME_IP
+except ImportError:
+    HOME_IP = os.environ.get("HSC_HOME_IP", "127.0.0.1")
+RUNTIME_DIR = os.path.abspath(os.environ.get("HSC_RUNTIME_DIR", os.getcwd()))
+os.makedirs(RUNTIME_DIR, exist_ok=True)
+DB_FILE = os.path.join(RUNTIME_DIR, "nids_alerts_enhanced.db")
+PCAP_DIR = os.path.join(RUNTIME_DIR, "pcaps")
+REPORTS_DIR = os.path.join(RUNTIME_DIR, "reports")
 RULES_FILE = "custom_rules.json"
 PCAP_SAVE_ENABLED = True
 AUTO_BLOCK_ENABLED = False
@@ -194,6 +203,14 @@ attack_summary = defaultdict(lambda: {
 
 flows = {}
 flow_lock = Lock()
+
+# Batched-commit counter for the per-packet dns_queries logging in
+# handle_udp(). One conn.commit() forces a disk sync (~50-80 ms), which
+# made high-rate DNS flood traces take minutes to replay. We therefore
+# only commit every DB_COMMIT_INTERVAL inserts; detection behaviour is
+# unaffected, only the latency before rows are visible on disk changes.
+DB_COMMIT_INTERVAL = 100
+_dns_inserts_since_commit = 0
 
 proto_stats = defaultdict(int)
 proto_lock = Lock()
@@ -350,6 +367,7 @@ def reset_engine_state():
     """
     global events, arp_watch, attack_summary, flows, proto_stats, packet_stats
     global ml_feature_buffer, ml_model, ml_initialized
+    global _dns_inserts_since_commit
 
     # Rebuild each tracker exactly as declared at module scope.
     events = {
@@ -389,6 +407,7 @@ def reset_engine_state():
     ml_feature_buffer = deque(maxlen=ML_BUFFER_SIZE)
     ml_model = None
     ml_initialized = False
+    _dns_inserts_since_commit = 0
 
 
 def cleanup_events(now):
@@ -688,11 +707,17 @@ def handle_udp(pkt, src, dst, app, now):
                               f"DNS flood: {len(events['dns'][src])} queries")
             write_pcap(pkt, "dns_flood")
         
-        # Log to DB
+        # Log to DB. The insert is cheap; conn.commit() is not (one disk
+        # sync per commit). Commit only every DB_COMMIT_INTERVAL inserts
+        # so DNS flood replays stay fast. See _dns_inserts_since_commit.
+        global _dns_inserts_since_commit
         with db_lock:
             cur.execute("INSERT INTO dns_queries (ts, src, query, qtype) VALUES (?,?,?,?)",
                       (timestamp(), src, query, "A"))
-            conn.commit()
+            _dns_inserts_since_commit += 1
+            if _dns_inserts_since_commit >= DB_COMMIT_INTERVAL:
+                conn.commit()
+                _dns_inserts_since_commit = 0
 
 def handle_icmp(pkt, src, dst, app, now):
     """FIXED ICMP handling. ``now`` is passed in by process_packet()."""

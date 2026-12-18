@@ -16,7 +16,10 @@ import sys
 import socket
 import threading
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.environ.setdefault("HSC_RUNTIME_DIR", os.path.join(PROJECT_ROOT, "runtime"))
+os.makedirs(os.environ["HSC_RUNTIME_DIR"], exist_ok=True)
+sys.path.insert(0, PROJECT_ROOT)
 
 # Silence scapy libpcap warnings on Windows before importing scapy
 import logging
@@ -70,7 +73,7 @@ def main():
 
     iface = pick_interface()
 
-    PROTECTED_FOLDER = os.path.join(os.getcwd(), "backups", "protected")
+    PROTECTED_FOLDER = os.path.join(os.environ["HSC_RUNTIME_DIR"], "protected")
     os.makedirs(PROTECTED_FOLDER, exist_ok=True)
 
     hsc = HybridSecurityCenter(

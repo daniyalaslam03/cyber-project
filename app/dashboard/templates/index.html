@@ -1,231 +1,233 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0b1118">
+    <meta name="theme-color" content="#0a0f15">
     <title>HSC | Security Operations</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Offline-first: every asset is served locally from /static. The
+         socket.io client and Chart.js are bundled under static/vendor, so
+         the console works with the network cable unplugged. -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
 </head>
 <body>
-    <div class="app-shell">
-        <aside class="rail">
-            <a class="brand-mark" href="#overview" aria-label="HSC home">H<span>+</span></a>
-            <div class="rail-label">SECURITY<br>OPERATIONS</div>
-            <nav class="rail-nav" aria-label="Dashboard sections">
-                <a class="nav-item is-active" href="#overview" aria-current="page"><span class="nav-icon">◫</span><span>Overview</span></a>
-                <a class="nav-item" href="#alerts"><span class="nav-icon">⌁</span><span>Threat feed</span></a>
-                <a class="nav-item" href="#sensors"><span class="nav-icon">⌖</span><span>Sensors</span></a>
-                <a class="nav-item" href="#techniques"><span class="nav-icon">◎</span><span>ATT&amp;CK</span></a>
+    <!-- Icon sprite (inline, no external requests) -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+        <defs>
+            <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+            <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z"/></symbol>
+            <symbol id="i-feed" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+            <symbol id="i-chart" viewBox="0 0 24 24"><path d="M18 20V10 M12 20V4 M6 20v-6"/></symbol>
+            <symbol id="i-sensor" viewBox="0 0 24 24"><path d="M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M16.24 7.76a6 6 0 0 1 0 8.49 M7.76 16.24a6 6 0 0 1 0-8.48 M19.07 4.93a10 10 0 0 1 0 14.14 M4.93 19.07a10 10 0 0 1 0-14.14"/></symbol>
+            <symbol id="i-target" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M22 12h-4 M6 12H2 M12 6V2 M12 22v-4"/></symbol>
+            <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M12 1v2 M12 21v2 M4.22 4.22l1.42 1.42 M18.36 18.36l1.42 1.42 M1 12h2 M21 12h2 M4.22 19.78l1.42-1.42 M18.36 5.64l1.42-1.42"/></symbol>
+            <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+            <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3"/></symbol>
+            <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6z M14 4h4v16h-4z"/></symbol>
+            <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 3l14 9-14 9z"/></symbol>
+            <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18 M6 6l12 12"/></symbol>
+            <symbol id="i-search" viewBox="0 0 24 24"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35"/></symbol>
+            <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9z M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+            <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+            <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z M12 9v4 M12 17h.01"/></symbol>
+            <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+            <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+            <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 16v-4 M12 8h.01"/></symbol>
+        </defs>
+    </svg>
+
+    <a class="skip-link" href="#feed">Skip to threat feed</a>
+
+    <div class="app">
+        <!-- ============ navigation rail ============ -->
+        <aside class="rail" aria-label="Primary">
+            <a class="brand" href="#overview" aria-label="HSC home">
+                <span class="brand-mark"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span>
+                <span class="brand-text"><strong>HSC</strong><small>Security Center</small></span>
+            </a>
+            <nav class="rail-nav">
+                <a class="nav-item is-active" href="#overview" data-nav="overview"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Overview</span></a>
+                <a class="nav-item" href="#analytics" data-nav="analytics"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Analytics</span></a>
+                <a class="nav-item" href="#feed" data-nav="feed"><svg class="ico" aria-hidden="true"><use href="#i-feed"/></svg><span>Threat feed</span></a>
+                <a class="nav-item" href="#sensors" data-nav="sensors"><svg class="ico" aria-hidden="true"><use href="#i-sensor"/></svg><span>Sensors</span></a>
+                <a class="nav-item" href="#techniques" data-nav="techniques"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg><span>ATT&amp;CK</span></a>
             </nav>
-            <div class="rail-bottom"><span class="rail-dot"></span><span>LAB MODE</span></div>
+            <div class="rail-foot">
+                <span class="mode-chip" id="mode-chip" data-mode="idle"><i></i><span>Starting…</span></span>
+                <p class="rail-hint">Shortcuts: <kbd>/</kbd> search · <kbd>P</kbd> pause · <kbd>T</kbd> theme · <kbd>Esc</kbd> close</p>
+            </div>
         </aside>
 
-        <main class="workspace" id="overview">
+        <div class="main">
+            <!-- ============ top bar ============ -->
             <header class="topbar">
-                <div class="breadcrumbs"><span>HSC</span><b>/</b><strong>Security overview</strong></div>
-                <div class="topbar-right">
-                    <span class="environment-tag"><span class="environment-dot"></span>LOCAL LAB</span>
-                    <span class="clock" id="client-time">--:--:--</span>
-                    <span class="live-pill" id="live-indicator"><i></i><span>CONNECTING</span></span>
+                <div class="topbar-title">
+                    <p class="eyebrow">Hybrid Security Center</p>
+                    <h1>Security overview</h1>
+                </div>
+                <div class="topbar-actions">
+                    <span class="clock" id="client-time" aria-label="Local time">--:--:--</span>
+                    <span class="live-pill is-polling" id="live-indicator" role="status" aria-live="polite"><i></i><span>CONNECTING</span></span>
+                    <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch theme (T)"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button>
+                    <button class="btn btn-primary" id="export-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>Export report</span></button>
                 </div>
             </header>
 
-            <div class="page-content">
-                <section class="page-heading">
-                    <div>
-                        <p class="eyebrow">HYBRID SECURITY CENTER <span>·</span> MONITORING CONSOLE</p>
-                        <h1>Security overview</h1>
-                        <p class="subheading">A live view of network detections and protected-folder activity.</p>
-                    </div>
-                    <button class="button button-secondary" onclick="exportReport()"><span class="button-icon">↓</span> Export report</button>
-                </section>
-
-                <section class="summary-grid" aria-label="Security summary">
-                    <article class="summary-card risk-card">
-                        <div class="card-topline"><span class="card-label">CURRENT RISK</span><span class="mini-mark">HSC / 01</span></div>
-                        <div class="risk-row"><div><strong id="risk-score">--</strong><span class="risk-out-of"> / 100</span></div><span class="risk-state" id="risk-level">WAITING</span></div>
-                        <div class="risk-track"><div id="risk-bar"></div></div>
-                        <div class="scale-labels"><span>LOW</span><span>GUARDED</span><span>ELEVATED</span><span>HIGH</span></div>
-                        <p class="risk-note">Weighted alerts observed during the last 15 minutes.</p>
-                    </article>
-                    <article class="summary-card metric-card">
-                        <div class="metric-icon cyan">⌁</div><div class="card-label">ALERTS IN FEED</div>
-                        <div class="metric-value" id="alert-total">0</div><p class="metric-foot">Most recent events</p>
-                    </article>
-                    <article class="summary-card metric-card">
-                        <div class="metric-icon violet">◎</div><div class="card-label">TECHNIQUES SEEN</div>
-                        <div class="metric-value" id="technique-total">0</div><p class="metric-foot">Unique ATT&amp;CK mappings</p>
-                    </article>
-                    <article class="summary-card metric-card sensor-metric">
-                        <div class="metric-icon mint">⌖</div><div class="card-label">SENSOR MODE</div>
-                        <div class="metric-value sensor-value">MIXED</div><p class="metric-foot">Network alerts + labeled demos</p>
-                    </article>
-                </section>
-
-                <section class="main-grid">
-                    <article class="panel feed-panel" id="alerts">
-                        <div class="panel-heading">
-                            <div><p class="eyebrow">EVENT STREAM</p><h2>Threat feed</h2></div>
-                            <div class="feed-tools"><span class="feed-count" id="feed-count">0 EVENTS</span><span class="live-indicator-small"><i></i> LIVE</span></div>
-                        </div>
-                        <div class="feed-columns"><span>EVENT</span><span>SOURCE → TARGET</span><span>TIME</span></div>
-                        <div id="alerts-container" class="alerts-list"><div class="empty-state"><span class="empty-icon">⌁</span><strong>No alerts yet</strong><span>Replay a sample or create a labeled demo event.</span></div></div>
-                    </article>
-
-                    <div class="side-column">
-                        <article class="panel sensor-panel" id="sensors">
-                            <div class="panel-heading compact"><div><p class="eyebrow">PROTECTION LAYER</p><h2>Host guardian</h2></div><span class="status-tag"><i></i> WATCHING</span></div>
-                            <div class="sensor-body">
-                                <div class="sensor-symbol">⌂</div>
-                                <div><strong>Protected folder</strong><span class="sensor-path">backups/protected</span></div>
-                            </div>
-                            <p class="sensor-description">File-change heuristics and backup demonstration. Process blocking and credential-read monitoring are not implemented.</p>
-                        </article>
-
-                        <article class="panel technique-panel" id="techniques">
-                            <div class="panel-heading compact"><div><p class="eyebrow">TACTIC REFERENCE</p><h2>ATT&amp;CK techniques</h2></div><span class="panel-index">01</span></div>
-                            <div id="mitre-list" class="technique-list"><div class="empty-techniques">Technique counts appear when alerts arrive.</div></div>
-                        </article>
-
-                        <article class="panel demo-panel">
-                            <div class="panel-heading compact"><div><p class="eyebrow">PRESENTATION TOOLS</p><h2>Run a demo</h2></div><span class="demo-badge">SIMULATED</span></div>
-                            <p class="demo-description">These controls add synthetic alerts to the feed. They do not run malware or generate network traffic.</p>
-                            <div class="demo-buttons">
-                                <button class="demo-button demo-red" onclick="simulateRansomware()"><span>01</span> Ransomware alert <b>↗</b></button>
-                                <button class="demo-button demo-amber" onclick="simulateInfostealer()"><span>02</span> Credential alert <b>↗</b></button>
-                                <button class="demo-button demo-blue" onclick="replayNIDS()"><span>03</span> Network alert sample <b>↗</b></button>
-                            </div>
-                        </article>
-                    </div>
-                </section>
-                <footer class="page-footer"><span>HSC · FIRST SEMESTER CYBERSECURITY PROJECT</span><span>Monitoring console <b>•</b> <span id="footer-status">Connecting to event stream</span></span></footer>
+            <div class="banner" id="banner" hidden role="status">
+                <svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>
+                <span id="banner-text"></span>
+                <button class="icon-btn icon-btn-sm" id="banner-close" type="button" aria-label="Dismiss notice"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
             </div>
-        </main>
+
+            <main class="content" id="overview">
+                <!-- ============ KPI row ============ -->
+                <section class="kpis" aria-label="Key indicators">
+                    <article class="card kpi risk-card" id="risk-card" data-level="safe" style="--i:0">
+                        <header class="card-head"><h2>Current risk</h2><span class="tag" id="risk-level">SAFE</span></header>
+                        <div class="gauge">
+                            <svg viewBox="0 0 200 118" class="gauge-svg" role="img" aria-label="Risk gauge">
+                                <path class="gauge-track" d="M 20 100 A 80 80 0 0 1 180 100" pathLength="100"/>
+                                <path class="gauge-arc" id="gauge-arc" d="M 20 100 A 80 80 0 0 1 180 100" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+                            </svg>
+                            <div class="gauge-readout"><strong id="risk-score">0</strong><span>/ 100</span></div>
+                        </div>
+                        <p class="kpi-note" id="risk-note">Weighted alerts from the last 15 minutes.</p>
+                    </article>
+
+                    <article class="card kpi" style="--i:1">
+                        <header class="card-head"><h2>Alerts</h2><span class="tag tag-quiet" id="alert-sub">stored</span></header>
+                        <div class="kpi-value" id="alert-total">0</div>
+                        <div class="sev-bar" id="sev-bar" aria-hidden="true"><span class="s-critical"></span><span class="s-high"></span><span class="s-medium"></span><span class="s-low"></span></div>
+                        <ul class="sev-legend" id="sev-legend">
+                            <li><i class="dot s-critical"></i>Critical <b id="sev-critical">0</b></li>
+                            <li><i class="dot s-high"></i>High <b id="sev-high">0</b></li>
+                            <li><i class="dot s-medium"></i>Medium <b id="sev-medium">0</b></li>
+                            <li><i class="dot s-low"></i>Low <b id="sev-low">0</b></li>
+                        </ul>
+                    </article>
+
+                    <article class="card kpi" style="--i:2">
+                        <header class="card-head"><h2>Packets seen</h2><span class="tag tag-quiet" id="pps">0 pkt/s</span></header>
+                        <div class="kpi-value" id="pkt-total">0</div>
+                        <svg class="spark" id="pps-spark" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden="true"><polyline points="" /></svg>
+                        <p class="kpi-note">Rule errors: <b id="rule-errors">0</b></p>
+                    </article>
+
+                    <article class="card kpi" id="sensors-kpi" style="--i:3">
+                        <header class="card-head"><h2>Sensors</h2></header>
+                        <ul class="sensor-list">
+                            <li><i class="status-dot" id="nids-dot"></i><div><strong>Network (NIDS)</strong><span id="nids-state">Waiting for status…</span></div></li>
+                            <li><i class="status-dot" id="guardian-dot"></i><div><strong>Host (Guardian)</strong><span id="guardian-state">Waiting for status…</span></div></li>
+                        </ul>
+                    </article>
+                </section>
+
+                <!-- ============ analytics ============ -->
+                <section class="charts" id="analytics" aria-label="Analytics">
+                    <article class="card chart-card chart-wide" style="--i:4">
+                        <header class="card-head"><div><h2>Alert activity</h2><p class="card-sub">Last 30 minutes, per minute, by severity</p></div></header>
+                        <div class="chart-box"><canvas id="timeline-chart" aria-label="Alert activity over the last 30 minutes" role="img"></canvas><div class="chart-empty" id="timeline-empty">No alerts in the last 30 minutes.</div></div>
+                    </article>
+                    <article class="card chart-card" style="--i:5">
+                        <header class="card-head"><div><h2>By alert type</h2><p class="card-sub">Share of stored alerts</p></div></header>
+                        <div class="donut-wrap">
+                            <div class="chart-box chart-box-sm"><canvas id="type-chart" aria-label="Alerts by type" role="img"></canvas><div class="chart-empty" id="type-empty">No data yet.</div></div>
+                            <ul class="type-legend" id="type-legend"></ul>
+                        </div>
+                    </article>
+                    <article class="card chart-card" style="--i:6">
+                        <header class="card-head"><div><h2>Top sources</h2><p class="card-sub">External addresses raising alerts</p></div></header>
+                        <ul class="bars" id="sources-list"><li class="muted-empty">No external sources yet.</li></ul>
+                    </article>
+                </section>
+
+                <!-- ============ feed + side column ============ -->
+                <section class="split">
+                    <article class="card feed-card" id="feed" style="--i:7">
+                        <header class="card-head">
+                            <div><h2>Threat feed</h2><p class="card-sub" id="feed-count">0 events</p></div>
+                            <button class="btn btn-ghost" id="pause-btn" type="button" aria-pressed="false" title="Pause the feed (P)"><svg class="ico" aria-hidden="true"><use href="#i-pause"/></svg><span>Pause</span></button>
+                        </header>
+                        <div class="toolbar">
+                            <div class="chips" role="group" aria-label="Filter by severity">
+                                <button type="button" class="chip s-critical is-on" data-sev="CRITICAL" aria-pressed="true">Critical</button>
+                                <button type="button" class="chip s-high is-on" data-sev="HIGH" aria-pressed="true">High</button>
+                                <button type="button" class="chip s-medium is-on" data-sev="MEDIUM" aria-pressed="true">Medium</button>
+                                <button type="button" class="chip s-low is-on" data-sev="LOW" aria-pressed="true">Low</button>
+                            </div>
+                            <label class="select-wrap"><span class="sr-only">Filter by source</span>
+                                <select id="filter-source">
+                                    <option value="all">All sources</option>
+                                    <option value="NIDS">Network (NIDS)</option>
+                                    <option value="GUARDIAN">Host (Guardian)</option>
+                                    <option value="SIMULATED">Simulated</option>
+                                </select>
+                            </label>
+                            <label class="search"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only">Search alerts</span>
+                                <input id="filter-search" type="search" placeholder="Search type, IP, details  ( / )" autocomplete="off" spellcheck="false">
+                            </label>
+                        </div>
+                        <button class="new-badge" id="new-badge" type="button" hidden>0 new alerts · click to resume</button>
+                        <div class="feed-head" aria-hidden="true"><span>Severity</span><span>Alert</span><span>Source → target</span><span style="text-align:right">When</span></div>
+                        <ul class="feed-list" id="alerts-container" aria-live="off">
+                            <li class="skeleton-row"></li><li class="skeleton-row"></li><li class="skeleton-row"></li><li class="skeleton-row"></li>
+                        </ul>
+                    </article>
+
+                    <div class="side">
+                        <article class="card" id="sensors" style="--i:8">
+                            <header class="card-head"><h2>Host guardian</h2><svg class="ico card-ico" aria-hidden="true"><use href="#i-folder"/></svg></header>
+                            <dl class="facts">
+                                <div><dt>Protected folder</dt><dd id="guardian-folder">—</dd></div>
+                                <div><dt>Detects</dt><dd>Bulk edits and renames, ransom-style extensions, decoy-file tampering</dd></div>
+                                <div><dt>Cannot</dt><dd>Identify or stop the offending process</dd></div>
+                            </dl>
+                            <p class="kpi-note" id="guardian-note"></p>
+                        </article>
+
+                        <article class="card" id="techniques" style="--i:9">
+                            <header class="card-head"><h2>MITRE ATT&amp;CK</h2><span class="tag tag-quiet"><b id="technique-total">0</b> mapped</span></header>
+                            <ul class="bars" id="mitre-list"><li class="muted-empty">Techniques appear when alerts arrive.</li></ul>
+                        </article>
+
+                        <article class="card" style="--i:10">
+                            <header class="card-head"><h2>Simulate</h2><span class="tag tag-sim">SYNTHETIC</span></header>
+                            <p class="kpi-note">Adds clearly labelled demo alerts. Nothing is attacked and no traffic is sent.</p>
+                            <div class="sim-grid">
+                                <button class="btn btn-ghost" type="button" data-sim="ransomware"><svg class="ico" aria-hidden="true"><use href="#i-zap"/></svg>Ransomware</button>
+                                <button class="btn btn-ghost" type="button" data-sim="infostealer"><svg class="ico" aria-hidden="true"><use href="#i-zap"/></svg>Credential theft</button>
+                                <button class="btn btn-ghost" type="button" data-sim="portscan"><svg class="ico" aria-hidden="true"><use href="#i-zap"/></svg>Port scan</button>
+                                <button class="btn btn-ghost" type="button" data-sim="mitm"><svg class="ico" aria-hidden="true"><use href="#i-zap"/></svg>Man-in-the-middle</button>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <footer class="foot">
+                    <span>HSC · First-semester cybersecurity project · educational use</span>
+                    <span id="footer-status">Connecting to event stream…</span>
+                </footer>
+            </main>
+        </div>
     </div>
 
-    <script>
-        const socket = io();
-        socket.on('connect', () => {
-            document.querySelector('#live-indicator').classList.add('is-connected');
-            document.querySelector('#live-indicator span').textContent = 'CONNECTED';
-            document.querySelector('#footer-status').textContent = 'Event stream connected';
-        });
-        socket.on('disconnect', () => {
-            document.querySelector('#live-indicator').classList.remove('is-connected');
-            document.querySelector('#live-indicator span').textContent = 'OFFLINE';
-            document.querySelector('#footer-status').textContent = 'Reconnecting to event stream';
-        });
-        socket.on('new_alerts', data => { renderAlerts(data.alerts); updateMITRE(data.alerts); });
-        socket.on('risk_update', data => updateRiskGauge(data.score));
+    <!-- ============ alert detail drawer ============ -->
+    <div class="backdrop" id="drawer-backdrop" hidden></div>
+    <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true" tabindex="-1">
+        <header class="drawer-head">
+            <div><p class="eyebrow" id="drawer-eyebrow">Alert</p><h2 id="drawer-title">—</h2></div>
+            <button class="icon-btn" id="drawer-close" type="button" aria-label="Close details"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </header>
+        <div class="drawer-body" id="drawer-body"></div>
+        <footer class="drawer-foot" id="drawer-actions"></footer>
+    </aside>
 
-        setInterval(() => { document.getElementById('client-time').textContent = new Date().toLocaleTimeString(); }, 1000);
+    <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
-        async function injectDemo(type, severity, details, file) {
-            const response = await fetch('/api/inject_alert', {
-                method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({type, severity, details, file, src_ip: 'demo-source', dst_ip: 'demo-target', simulated: true})
-            });
-            if (!response.ok) throw new Error('Could not add the demo event.');
-        }
-        async function simulateRansomware() {
-            try { await injectDemo('RANSOMWARE', 'CRITICAL', 'Synthetic ransomware activity for presentation.', 'demo/document.txt (simulated)'); }
-            catch (error) { window.alert(error.message); }
-        }
-        async function simulateInfostealer() {
-            try { await injectDemo('INFOSTEALER', 'CRITICAL', 'Synthetic credential access event for presentation.', 'demo/browser-cookies (simulated)'); }
-            catch (error) { window.alert(error.message); }
-        }
-        async function replayNIDS() {
-            try {
-                await injectDemo('PORT_SCAN', 'MEDIUM', 'Synthetic network alert for presentation.', '');
-                await injectDemo('MITM', 'CRITICAL', 'Synthetic adversary-in-the-middle alert for presentation.', '');
-            } catch (error) { window.alert(error.message); }
-        }
-        async function exportReport() {
-            const button = document.querySelector('.page-heading .button');
-            button.disabled = true; button.textContent = 'Preparing report…';
-            try {
-                const response = await fetch('/api/export_report');
-                if (!response.ok) throw new Error('Report export failed.');
-                const url = URL.createObjectURL(await response.blob());
-                const link = document.createElement('a'); link.href = url; link.download = 'executive_summary.pdf'; link.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-                button.textContent = 'Report downloaded';
-                setTimeout(() => { button.innerHTML = '<span class="button-icon">↓</span> Export report'; button.disabled = false; }, 1800);
-            } catch (error) { button.textContent = 'Export report'; button.disabled = false; window.alert(error.message); }
-        }
+    <noscript><p class="noscript">The HSC console needs JavaScript to show live alerts.</p></noscript>
 
-        function escapeHtml(value) {
-            return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-        }
-        function addAlert(alert) {
-            const container = document.getElementById('alerts-container');
-            const severity = String(alert.severity || 'LOW').toUpperCase();
-            const row = document.createElement('article');
-            row.className = `alert-row severity-${['CRITICAL','HIGH','MEDIUM','LOW'].includes(severity) ? severity.toLowerCase() : 'low'}`;
-            const simulated = alert.simulated || alert.source === 'DEMO_INJECT' || (alert.details || '').toLowerCase().includes('synthetic');
-            const sourceLabel = simulated ? 'SIMULATED' : (alert.source || 'SENSOR').toUpperCase();
-            row.innerHTML = `<div class="alert-type"><span class="severity-mark"></span><div><strong>${escapeHtml(alert.type || 'UNKNOWN')}</strong><small>${escapeHtml(sourceLabel)}</small></div></div>
-                <div class="alert-endpoints"><span>${escapeHtml(alert.src_ip || 'localhost')}</span><i>→</i><span>${escapeHtml(alert.dst_ip || 'localhost')}</span>${alert.file ? `<small>${escapeHtml(alert.file)}</small>` : ''}</div>
-                <div class="alert-time"><span class="severity-label">${escapeHtml(severity)}</span><time>${escapeHtml(alert.timestamp || '')}</time></div>`;
-            if (!simulated && alert.src_ip && !['localhost', '127.0.0.1', '::1'].includes(alert.src_ip)) {
-                const actions = document.createElement('div'); actions.className = 'alert-actions';
-                const blockButton = document.createElement('button'); blockButton.type = 'button';
-                blockButton.className = 'block-button'; blockButton.textContent = 'Request IP block';
-                blockButton.addEventListener('click', () => blockIP(alert.src_ip));
-                actions.append(blockButton); row.append(actions);
-            }
-            container.prepend(row);
-        }
-        function renderAlerts(alerts) {
-            const container = document.getElementById('alerts-container');
-            container.innerHTML = '';
-            if (!alerts || !alerts.length) {
-                container.innerHTML = '<div class="empty-state"><span class="empty-icon">⌁</span><strong>No alerts yet</strong><span>Replay a sample or create a labeled demo event.</span></div>';
-            } else {
-                alerts.slice(0, 30).slice().reverse().forEach(addAlert);
-            }
-            const visibleCount = Math.min(alerts?.length || 0, 30);
-            document.getElementById('alert-total').textContent = visibleCount;
-            document.getElementById('feed-count').textContent = `${visibleCount} EVENTS`;
-        }
-        function updateMITRE(alerts) {
-            const list = document.getElementById('mitre-list');
-            const counts = {};
-            (alerts || []).forEach(alert => {
-                const mapping = alert.mitre || {};
-                const id = mapping.mitre_id || 'T0000';
-                const technique = mapping.technique || 'Unmapped alert type';
-                counts[id] = counts[id] || {count: 0, technique}; counts[id].count++;
-            });
-            const ids = Object.keys(counts);
-            document.getElementById('technique-total').textContent = ids.filter(id => id !== 'T0000').length;
-            list.innerHTML = ids.length ? ids.slice(0, 6).map(id => `<div class="technique-row"><span class="technique-id">${escapeHtml(id)}</span><span class="technique-name">${escapeHtml(counts[id].technique)}</span><b>${counts[id].count}</b></div>`).join('') : '<div class="empty-techniques">Technique counts appear when alerts arrive.</div>';
-        }
-        function updateRiskGauge(score) {
-            const value = Math.max(0, Math.min(100, Number(score) || 0));
-            document.getElementById('risk-score').textContent = value;
-            document.getElementById('risk-bar').style.width = `${value}%`;
-            const label = value <= 30 ? 'LOW' : value <= 60 ? 'GUARDED' : value <= 85 ? 'ELEVATED' : 'HIGH';
-            const level = document.getElementById('risk-level'); level.textContent = label; level.dataset.level = label.toLowerCase();
-            document.getElementById('risk-bar').dataset.level = label.toLowerCase();
-        }
-        async function blockIP(ip) {
-            try {
-                const response = await fetch('/api/block_ip', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ip})});
-                const result = await response.json();
-                if (!response.ok) throw new Error(result.error || 'Firewall action failed.');
-                window.alert(`Firewall rule added for ${result.ip}`);
-            } catch (error) { window.alert(error.message); }
-        }
-        fetch('/api/alerts').then(response => response.json()).then(data => {
-            updateRiskGauge(data.score); renderAlerts(data.alerts); updateMITRE(data.alerts);
-        }).catch(() => { document.getElementById('footer-status').textContent = 'Unable to load alerts'; });
-    </script>
+    <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 </body>
 </html>

@@ -8,8 +8,13 @@ Edit PROTECTED_FOLDER and PCAP_PATH below for your environment.
 import os
 import sys
 
+# Ensure generated databases, captures and reports stay out of source folders.
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+os.environ.setdefault("HSC_RUNTIME_DIR", os.path.join(PROJECT_ROOT, "runtime"))
+os.makedirs(os.environ["HSC_RUNTIME_DIR"], exist_ok=True)
+
 # Ensure we can import app package
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, PROJECT_ROOT)
 
 # Print intro without unicode chars to avoid encoding issues
 print("=" * 60)

@@ -33,7 +33,7 @@ OUT_V2 = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__))
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 
 ATTACKER = "192.168.56.10"
-VICTIM = "192.168.18.138"
+VICTIM = "192.0.2.1"
 
 packets = []
 

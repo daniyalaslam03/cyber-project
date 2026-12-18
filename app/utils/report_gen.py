@@ -17,9 +17,9 @@ from app.utils.mitre_map import get_mitre_info
 from app.utils.risk_calculator import RiskCalculator
 
 
-def generate_report(alerts: list, output_path: str = "reports/executive_summary.pdf"):
+def generate_report(alerts: list, output_path: str = "runtime/reports/executive_summary.pdf"):
     """Generate PDF report from the current alert list."""
-    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
     calc = RiskCalculator()
     score = calc.calculate(alerts)
@@ -67,15 +67,22 @@ def generate_report(alerts: list, output_path: str = "reports/executive_summary.
     story.append(Paragraph(f"Overall Risk Level: <font color='{color}'><b>{level.upper()}</b></font>", body))
     story.append(Spacer(1, 12))
 
-    # Alerts table
+    # Alerts table (F7: capped at 25 rows so the one-page report stays
+    # one page even with a long alert history).
     story.append(Paragraph("Detected Threats", h2))
     alert_rows = [["Time", "Source", "Type", "Severity", "MITRE ID", "Technique"]]
-    for a in alerts[-20:]:  # last 20 alerts
+    for a in alerts[-25:]:  # F7: last 25 alerts (capped table)
         mitre = get_mitre_info(a.get("type", ""))
+        # F7: alerts flagged by the demo/injection pipeline carry
+        # simulated=True - mark them in the table so readers never
+        # mistake synthetic data for real detections.
+        type_label = str(a.get("type", ""))
+        if a.get("simulated"):
+            type_label += " (simulated)"
         alert_rows.append([
             escape(str(a.get("timestamp", ""))),
             escape(str(a.get("source", "HOST"))),
-            escape(str(a.get("type", ""))),
+            escape(type_label),
             escape(str(a.get("severity", ""))),
             mitre["mitre_id"],
             mitre["technique"][:30] + "..." if len(mitre["technique"]) > 30 else mitre["technique"],
@@ -93,6 +100,28 @@ def generate_report(alerts: list, output_path: str = "reports/executive_summary.
     ]))
     story.append(alert_table)
     story.append(Spacer(1, 16))
+
+    # F7 Limitations box: keep the report honest about what the data is.
+    limitations_style = ParagraphStyle("Limit", parent=body, fontSize=8, leading=11, textColor=colors.HexColor("#8b949e"))
+    limitations_box = Table([[Paragraph(
+        "<b>Scope:</b> This report may include alerts from live packet capture "
+        "and simulated endpoint/demo events. Alerts marked '(simulated)' were "
+        "injected by the demo or test pipeline, not detected on a real network. "
+        "ML-based detection is "
+        "disabled by default, and MITRE ATT&CK mappings are approximate "
+        "educational justifications (verify at attack.mitre.org). The risk "
+        "score discounts repeat alerts of the same incident (F7 scoring).",
+        limitations_style)]], colWidths=[6.5*inch])
+    limitations_box.setStyle(TableStyle([
+        ("BOX", (0,0), (-1,-1), 0.8, colors.HexColor("#30363d")),
+        ("BACKGROUND", (0,0), (-1,-1), colors.HexColor("#161b22")),
+        ("LEFTPADDING", (0,0), (-1,-1), 8),
+        ("RIGHTPADDING", (0,0), (-1,-1), 8),
+        ("TOPPADDING", (0,0), (-1,-1), 8),
+        ("BOTTOMPADDING", (0,0), (-1,-1), 8),
+    ]))
+    story.append(limitations_box)
+    story.append(Spacer(1, 12))
 
     story.append(Paragraph("Recommendations: Isolate affected hosts, block identified IPs at the firewall, and rotate credentials exposed by infostealer activity.", body))
 

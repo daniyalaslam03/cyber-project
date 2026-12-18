@@ -12,8 +12,10 @@ import logging
 from datetime import datetime
 from queue import Queue
 
-# Add parent to path so we can import app modules
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Add parent to path so we can import app modules. Launchers set
+# HSC_RUNTIME_DIR before importing this module; tests may isolate via CWD.
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, _PROJECT_ROOT)
 
 # Console logging for the orchestrator (task: use logging, not bare print,
 # in new code). Existing print() calls in this file are left as-is to keep
@@ -29,7 +31,7 @@ logger.propagate = False
 from app.utils.mitre_map import get_mitre_info
 from app.utils.risk_calculator import RiskCalculator
 from app.nids.core import HSCNidsWrapper, NIDS_AVAILABLE, PLAYBACK_AVAILABLE
-from app.guardian.monitor import start_guardian
+from app.guardian.monitor import start_guardian, stop_guardian, is_guardian_running
 from app.dashboard.app import create_dashboard_app
 
 
@@ -52,6 +54,8 @@ class HybridSecurityCenter:
         self.guardian_thread = None
         self.dashboard_app = None
         self.nids_wrapper = None
+        self.started_at = time.time()
+        self._next_alert_id = 1
 
     # ------------------------------------------------------------------
     # Alert Pipeline (every sensor pushes here)
@@ -59,11 +63,8 @@ class HybridSecurityCenter:
     def _persist_alert_db(self, alert: dict):
         """Task 6.2: persist alerts into the NIDS SQLite DB for durability.
 
-        The NIDS engine owns the DB connection. Its DB_FILE is relative to
-        the current working directory (existing engine behaviour); in tests
-        the CWD is isolated to a temp folder, so the project's
-        nids_alerts_enhanced.db is never touched. Failures are logged but
-        never break the in-memory pipeline.
+        The NIDS engine owns the DB connection and stores it under HSC_RUNTIME_DIR.
+        Failures are logged but never break the in-memory alert pipeline.
         """
         try:
             # The engine is a top-level module once app.nids.core has been
@@ -92,7 +93,14 @@ class HybridSecurityCenter:
         alert["timestamp"] = alert.get("timestamp", datetime.now().strftime("%H:%M:%S"))
         alert["_risk_observed_at"] = time.time()
         alert["mitre"] = get_mitre_info(alert.get("type", ""))
+        # Host-layer detectors do not tag a source; label them so the
+        # dashboard can tell Guardian alerts from NIDS ones.
+        if not alert.get("source") and str(alert.get("type", "")).upper() in {"RANSOMWARE", "INFOSTEALER"}:
+            alert["source"] = "GUARDIAN"
         with self._alerts_lock:
+            # Stable id so the UI can animate only genuinely new alerts.
+            alert["id"] = self._next_alert_id
+            self._next_alert_id += 1
             self.alerts.append(alert)
             if len(self.alerts) > self.MAX_STORED_ALERTS:
                 del self.alerts[:-self.MAX_STORED_ALERTS]
@@ -112,6 +120,31 @@ class HybridSecurityCenter:
     def get_risk_score(self):
         with self._alerts_lock:
             return self.risk_calc.calculate(self.alerts, now=time.time())
+
+    def get_status(self):
+        """Snapshot of what the sensors are doing (for the dashboard)."""
+        wrapper = self.nids_wrapper
+        replay_thread = getattr(wrapper, "replay_thread", None)
+        if self.pcap_replay and self.pcap_path:
+            mode = "replay"
+        elif NIDS_AVAILABLE:
+            mode = "live"
+        else:
+            mode = "idle"
+        replay_active = bool(replay_thread and replay_thread.is_alive())
+        return {
+            "mode": mode,
+            "nids_available": bool(NIDS_AVAILABLE),
+            "nids_running": bool(wrapper and wrapper.running and (mode == "live" or replay_active)),
+            "replay_finished": bool(mode == "replay" and wrapper and replay_thread and not replay_active),
+            "pcap": os.path.basename(self.pcap_path) if (mode == "replay" and self.pcap_path) else None,
+            "iface": self.capture_iface if mode == "live" else None,
+            "packets_processed": int(getattr(wrapper, "packets_processed", 0) or 0),
+            "rule_errors": int(getattr(wrapper, "rule_errors", 0) or 0),
+            "guardian_running": is_guardian_running(),
+            "protected_folder": os.path.basename(os.path.normpath(self.protected_folder)) if self.protected_folder else None,
+            "uptime_seconds": int(time.time() - self.started_at),
+        }
 
     # ------------------------------------------------------------------
     # NIDS Worker (Live Sniffing or PCAP Replay)
@@ -162,17 +195,30 @@ class HybridSecurityCenter:
         print("[+] Hybrid Security Center is LIVE")
 
     def stop(self):
+        """Stop sensors and join their workers without leaving background threads."""
         self.running = False
         if self.nids_wrapper:
             self.nids_wrapper.stop()
+        dashboard_stop = getattr(self, "_dashboard_stop_event", None)
+        if dashboard_stop is not None:
+            dashboard_stop.set()
+        # Stop the observer first; its worker loop then exits.
+        stop_guardian()
+        current = threading.current_thread()
+        for worker in (self.nids_thread, self.guardian_thread):
+            if worker and worker is not current and worker.is_alive():
+                worker.join(timeout=6)
 
 
 def main():
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    runtime_dir = os.environ.get("HSC_RUNTIME_DIR", os.path.join(project_root, "runtime"))
+    os.makedirs(runtime_dir, exist_ok=True)
+    os.environ.setdefault("HSC_RUNTIME_DIR", runtime_dir)
     protected_folder = os.environ.get(
-        "HSC_PROTECTED_FOLDER", os.path.join(project_root, "backups", "protected")
+        "HSC_PROTECTED_FOLDER", os.path.join(runtime_dir, "protected")
     )
-    capture_iface = os.environ.get("HSC_CAPTURE_IFACE", "Wi-Fi")
+    capture_iface = os.environ.get("HSC_CAPTURE_IFACE", "")
     pcap_replay = os.environ.get("HSC_PCAP_REPLAY", "1").lower() in {"1", "true", "yes"}
     pcap_path = os.environ.get(
         "HSC_PCAP_PATH", os.path.join(project_root, "data", "sample_attacks.pcap")

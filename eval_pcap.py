@@ -7,6 +7,12 @@ artifacts from the project files. No live traffic is sent or sniffed.
 Supported PCAPs:
   - data/sample_attacks.pcap    (original, compressed timestamps)
   - data/sample_attacks_v2.pcap (regenerated with explicit timestamps)
+
+F5 labeled evaluation: when pcaps/labels.json is present, every capture with a
+label gets precision/recall/F1 against the *unique alert types* observed in
+the replay, plus a per-file miss/false-positive breakdown. Labels are
+provenance-based justifications (documented in the label file), not
+ground truth. Captures with expected=null are excluded from the metrics.
 """
 
 import argparse
@@ -92,6 +98,65 @@ def discover_pcaps() -> list[Path]:
     return [path for path in candidates if path.is_file()]
 
 
+LABELS_PATH = PROJECT_ROOT / "pcaps" / "labels.json"
+
+
+def load_labels() -> dict:
+    """F5: load provenance labels keyed by capture file name.
+
+    Returns {} when the file is absent (plain evaluation mode). A label entry
+    with ``"expected": null`` is kept as a None value so the report can show
+    the file as unlabeled and exclude it from the metrics.
+    """
+    if not LABELS_PATH.is_file():
+        return {}
+    data = json.loads(LABELS_PATH.read_text(encoding="utf-8"))
+    labels: dict = {}
+    for entry in data.get("labels", []):
+        if "file" not in entry:
+            continue
+        expected = entry.get("expected")
+        labels[entry["file"]] = set(expected) if expected else None
+    return labels
+
+
+def compute_label_metrics(expected: set, observed: set) -> dict:
+    """F5: precision/recall/F1 over unique alert types for one capture.
+
+    TP = expected & observed, FP = observed - expected (false positives),
+    FN = expected - observed (misses). A metric is None when its
+    denominator is zero (e.g. nothing was observed, so precision is
+    undefined).
+    """
+    tp = len(expected & observed)
+    fp = len(observed - expected)
+    fn = len(expected - observed)
+    precision = tp / (tp + fp) if (tp + fp) else None
+    recall = tp / (tp + fn) if (tp + fn) else None
+    if precision is None and recall is None:
+        f1 = None
+    elif precision is None or recall is None:
+        f1 = 0.0
+    elif precision + recall == 0:
+        f1 = 0.0
+    else:
+        f1 = 2 * precision * recall / (precision + recall)
+    return {
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "missing": sorted(expected - observed),
+        "false_positives": sorted(observed - expected),
+    }
+
+
+def fmt_pct(value: float | None) -> str:
+    return "n/a" if value is None else f"{value * 100:.0f}%"
+
+
 def evaluate_all(speed: str = "fast", out_file: str | None = None) -> int:
     pcaps = discover_pcaps()
     if not pcaps:
@@ -105,6 +170,7 @@ def evaluate_all(speed: str = "fast", out_file: str | None = None) -> int:
 
     results = []
     errors = []
+    labels = load_labels()
     with tempfile.TemporaryDirectory(prefix="hsc-pcap-eval-") as temp_root:
         for index, pcap in enumerate(pcaps):
             work_dir = Path(temp_root) / str(index)
@@ -149,6 +215,72 @@ def evaluate_all(speed: str = "fast", out_file: str | None = None) -> int:
         lines.append(f"  Severity counts: {json.dumps(result['by_severity'], sort_keys=True)}; "
               f"rolling risk score: {result['risk_score']}/100")
 
+    # F5 labeled evaluation (only when labels.json is present and has entries)
+    if labels:
+        lines.append("")
+        lines.append("Labeled metrics (unique alert types per capture; see pcaps/labels.json):")
+        lines.append("Labels are provenance-based justifications (engine capture-export names / "
+                     "generator scenario + code thresholds), NOT ground truth; all traffic is "
+                     "synthetic. Files with expected=null are excluded from P/R/F1.")
+        lines.append("")
+        lines.append(f"{'PCAP':<38} {'P':>5} {'R':>5} {'F1':>5}  EXPECTED / OBSERVED")
+        lines.append("-" * 96)
+
+        # Micro aggregates across all labeled files.
+        tot = {"tp": 0, "fp": 0, "fn": 0}
+        miss_fp_rows = []
+        for result in results:
+            name = result["pcap"]
+            observed = set(result["by_type"].keys())
+            expected = labels.get(name)
+            if expected is None:
+                lines.append(f"{name:<38} {'n/a':>5} {'n/a':>5} {'n/a':>5}  UNLABELED - excluded from metrics")
+                continue
+            m = compute_label_metrics(expected, observed)
+            for key in ("tp", "fp", "fn"):
+                tot[key] += m[key]
+            exp_str = ", ".join(sorted(expected)) or "(none)"
+            obs_str = ", ".join(sorted(observed)) or "(none)"
+            lines.append(f"{name:<38} {fmt_pct(m['precision']):>5} {fmt_pct(m['recall']):>5} "
+                         f"{fmt_pct(m['f1']):>5}  expected: {exp_str} | observed: {obs_str}")
+            if m["missing"] or m["false_positives"]:
+                miss_fp_rows.append((name, m["missing"], m["false_positives"]))
+
+        if tot["tp"] + tot["fp"]:
+            micro_p = tot["tp"] / (tot["tp"] + tot["fp"])
+        else:
+            micro_p = None
+        micro_r = tot["tp"] / (tot["tp"] + tot["fn"]) if tot["tp"] + tot["fn"] else None
+        if micro_p is None or micro_r is None:
+            micro_f1 = 0.0 if (micro_p is not None or micro_r is not None) else None
+        elif micro_p + micro_r == 0:
+            micro_f1 = 0.0
+        else:
+            micro_f1 = 2 * micro_p * micro_r / (micro_p + micro_r)
+        labeled_count = sum(
+            1 for r in results if labels.get(r["pcap"]) is not None
+        )
+        lines.append("-" * 96)
+        lines.append(f"Micro-averaged over {labeled_count} labeled captures: "
+                     f"P={fmt_pct(micro_p)} R={fmt_pct(micro_r)} F1={fmt_pct(micro_f1)} "
+                     f"(TP={tot['tp']} FP={tot['fp']} FN={tot['fn']})")
+
+        if miss_fp_rows:
+            lines.append("")
+            lines.append("Miss / false-positive detail (labeled files only):")
+            lines.append(f"{'PCAP':<38}  MISSING (expected, not observed)")
+            for name, missing, fp in miss_fp_rows:
+                if missing:
+                    lines.append(f"{name:<38}  {', '.join(missing)}")
+            lines.append("")
+            lines.append(f"{'PCAP':<38}  UNEXPECTED (observed, not expected)")
+            for name, missing, fp in miss_fp_rows:
+                if fp:
+                    lines.append(f"{name:<38}  {', '.join(fp)}")
+        else:
+            lines.append("")
+            lines.append("No misses or unexpected alert types against the labels.")
+
     if errors:
         lines.append("\nEvaluation errors:")
         for filename, error in errors:
@@ -185,7 +317,10 @@ def main() -> int:
             with open(args.out, "w", encoding="utf-8") as f:
                 f.write(output + "\n")
         else:
-            print(output)
+            # Parent process (evaluate_all) scans stdout for the prefixed
+            # line; a bare JSON line is never recognised, so prefix it when
+            # printing. The --out path stays bare JSON for direct use.
+            print(RESULT_PREFIX + output)
         return 0
     return evaluate_all(args.speed, args.out)
 

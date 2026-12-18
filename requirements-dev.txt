@@ -1,0 +1,5 @@
+# F10: development/test-only dependencies. Install with:
+#   pip install -r requirements.txt -r requirements-dev.txt
+# Pinned to the versions the project's test suite was verified with.
+pytest==9.2.0
+pytest-timeout==2.4.0

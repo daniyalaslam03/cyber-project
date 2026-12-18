@@ -61,7 +61,7 @@ Input: PCAP file (sample_data/demo_traffic.pcap)
 ### Algorithm
 
 ```
-Input: Protected folder path (e.g., C:\Users\You\Documents\SecureVault)
+Input: Protected folder path (e.g., %USERPROFILE%\Documents\SecureVault)
      ↓
 1. FILE SYSTEM OBSERVER (watchdog)
    Listen for: file_created, file_modified, file_deleted, file_moved.
@@ -75,7 +75,7 @@ Input: Protected folder path (e.g., C:\Users\You\Documents\SecureVault)
      ↓
 3. ACTIVE RESPONSE
    a) Process identification and termination are not implemented.
-   b) Restore from the first-known-good copy under backups/ when available
+   b) Restore from the first-known-good copy under `runtime/backups/` when available
    c) Send alert to Dashboard: type="RANSOMWARE", severity="CRITICAL", mitre_id="T1486"
 ```
 
@@ -109,14 +109,15 @@ Input: List of sensitive credential directories:
 ## 5. Risk Score Calculator (0–100)
 
 ```
-Formula:
-  base_score = 0
-  For each alert observed during the previous 15 minutes:
-    CRITICAL  → +25 points
-    HIGH      → +15 points
-    MEDIUM    → +8 points
-    LOW       → +3 points
-  Cap at 100.
+Formula (F7 incident-grouped):
+  Group alerts into incidents on (type, src_ip, dst_ip, proto).
+  For each incident observed during the previous 15 minutes:
+    - The FIRST alert contributes its full severity weight:
+        CRITICAL +25 | HIGH +15 | MEDIUM +8 | LOW +3
+    - Each REPEAT of the same incident contributes 20% of that weight,
+      capped at 10 repeats per incident, so a noisy flood can't pin the
+      score near the cap.
+  Sum across incidents, then cap at 100.
 
 Display:
   0–30   → SAFE (Green)
@@ -127,19 +128,28 @@ Display:
 
 ---
 
-## 6. MITRE ATT&CK Mapping Table
+## 6. MITRE ATT&CK Mapping Table (F6)
+
+Mappings are approximate/educational; verify at attack.mitre.org. The four
+flood sub-rules map to T1498.001 (Network DoS); the generic DDoS rate rule
+maps to the parent T1498. Experimental types are deliberately left unmapped.
 
 | Alert Type | MITRE ID | Technique Name |
 |------------|----------|----------------|
 | PORT_SCAN | T1046 | Network Service Scanning |
-| SYN_FLOOD | T1498 | Network Denial of Service |
-| ICMP_FLOOD | T1498 | Network Denial of Service |
-| TCP_ANOMALY | T1043 | Commonly Used Port |
+| SYN_FLOOD | T1498.001 | Network Denial of Service |
+| ICMP_FLOOD | T1498.001 | Network Denial of Service |
+| UDP_FLOOD | T1498.001 | Network Denial of Service |
+| DNS_FLOOD | T1498.001 | Network Denial of Service |
+| DDOS | T1498 | Network Denial of Service |
 | PAYLOAD_SUSPICIOUS | T1190 | Exploit Public-Facing Application |
-| ARP_SPOOF | T1557 | Adversary-in-the-Middle |
 | RANSOMWARE | T1486 | Data Encrypted for Impact |
-| INFOSTEALER | T1555 | Credentials from Password Stores |
-| C2_BEACON | T1071 | Application Layer Protocol |
+| INFOSTEALER | T1555.003 | Credentials from Password Stores |
+| ARP_SPOOF | T1557.002 | ARP Spoofing |
+| BEACONING / C2_BEACON | T1071 | Application Layer Protocol |
+| ML_ANOMALY / ANOMALY / TCP_ANOMALY | T0000 | Unmapped (experimental) |
+
+Unknown alert types never raise; they fall back to T0000.
 
 ---
 
@@ -152,11 +162,15 @@ From the Dashboard, clicking **"Block Source IP"** can request a host firewall r
 
 This is an optional host firewall action, not a full inline IPS; it does not inspect or stop packets before they reach the host.
 
+**F9 (optional) API token.** If `HSC_API_TOKEN` is set, every `/api/*` route requires the token (header `X-HSC-Token` or `?token=` query, constant-time compare) and answers 401 without it. Unset (the default) leaves the API open so the demo is unchanged.
+
+**F8 (config centralization).** `HOME_IP` lives in `app/config.py` (overridable with the `HSC_HOME_IP` environment variable); the NIDS engine imports it from there. `app/nids/core.py` counts rule errors instead of swallowing them and logs a "processed N packets, M rule errors" summary on `stop()`.
+
 ---
 
 ## 8. PDF Executive Report
 
-Generated on demand (`reports/executive_summary.pdf`):
+Generated on demand (`runtime/reports/executive_summary.pdf`):
 
 * Header: HSC Security Assessment – Date, Team, Course
 * Risk Score Gauge (0–100)
