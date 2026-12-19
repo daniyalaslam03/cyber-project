@@ -1,0 +1,7 @@
+hey claude if you are reading this then litsen you have to do something in this project the leftbehinds 
+-first anlyze the whole project clean up residues or any thing not useful 
+-analyze for bugs and other errors that are to be fixed 
+-update the dashboard ui and tun the hsc firwall variable to 1 so it can block the source ip that is firing the attacks also add its option in 
+ui to block and show the proof or guardian encrytpton and decryption process like the report like these files were going to cypt so i stop and recouvvered from backup
+- last thing to do it add a specific folder with all the attacks in it like the powershell file that fires the attacks in the guardian 
+and the nids attacks that are to be stimulated from vm also a guide like that is full cammadn that run on there own but also that you can run by runnig a specific cammdn by youself like nmap and ping like that thats it 
