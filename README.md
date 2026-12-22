@@ -108,7 +108,7 @@ Run the offline PCAP evaluation:
 python eval_pcap.py --speed fast
 ```
 
-The repository includes a test suite and labelled PCAP evaluation workflow. Review the evaluation documentation before interpreting detection metrics; synthetic captures do not establish real-world detection performance.
+The repository includes a test suite and labelled PCAP evaluation workflow. Synthetic PCAP results are useful for repeatable project evaluation but do not establish real-world detection performance. See [Limitations and future work](docs/LIMITATIONS_AND_FUTURE_WORK.md) and the [source audit summary](AUDIT_SUMMARY.md) for the recorded verification scope and limitations.
 
 ## Configuration
 
@@ -147,6 +147,7 @@ The repository includes a test suite and labelled PCAP evaluation workflow. Revi
 | [Defense Q&A](docs/DEFENSE_QA.md) | Project presentation and viva preparation |
 | [Limitations and future work](docs/LIMITATIONS_AND_FUTURE_WORK.md) | Evaluation caveats and planned improvements |
 | [Architecture](docs/ARCHITECTURE.md) | Components and data flow |
+| [Source audit summary](AUDIT_SUMMARY.md) | Sanitization, checks performed, and verification gaps |
 
 ## Repository layout
 
